@@ -102,27 +102,9 @@
         .btn-edit { background: rgba(59, 130, 246, 0.15); color: var(--accent); border: 1px solid rgba(59, 130, 246, 0.3); padding: 5px 10px; border-radius: 6px; cursor: pointer; font-size: 0.78rem; font-weight: 600; }
         .btn-edit:hover { background: var(--accent); color: white; }
 
-        .tag { padding: 4px 10px; border-radius: 12px; font-size: 0.72rem; font-weight: 600; display: inline-block; }
-        .tag-clickable { cursor: pointer; transition: transform 0.12s ease, filter 0.15s ease; user-select: none; }
-        .tag-clickable:hover { filter: brightness(1.2); transform: scale(1.03); }
+        .tag { padding: 3px 8px; border-radius: 12px; font-size: 0.72rem; font-weight: 600; display: inline-block; }
         .tag-reasc { background: rgba(245, 158, 11, 0.15); color: var(--warning); border: 1px solid rgba(245, 158, 11, 0.3); }
         .tag-ident { background: rgba(16, 185, 129, 0.15); color: var(--success); border: 1px solid rgba(16, 185, 129, 0.3); }
-        .tag-tok { background: rgba(59, 130, 246, 0.15); color: var(--accent); border: 1px solid rgba(59, 130, 246, 0.3); }
-        .tag-ostalo { background: rgba(156, 163, 175, 0.15); color: var(--text-muted); border: 1px solid rgba(156, 163, 175, 0.3); }
-
-        .inline-status-select {
-            background: #0b0f19;
-            color: var(--text-main);
-            border: 1px solid var(--accent);
-            border-radius: 8px;
-            padding: 5px 8px;
-            font-size: 0.75rem;
-            font-weight: 600;
-            cursor: pointer;
-            outline: none;
-            width: 100%;
-            min-width: 145px;
-        }
 
         .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.75); backdrop-filter: blur(4px); justify-content: center; align-items: center; z-index: 100; }
         .modal-content { background: var(--card-bg); border: 1px solid var(--border); padding: 25px; border-radius: 12px; width: 90%; max-width: 500px; box-shadow: 0 20px 40px rgba(0,0,0,0.6); }
@@ -331,8 +313,8 @@
                                     <span class="screen-only">Komentar / Preporuka</span>
                                     <span class="print-only">Analiza INL BiH</span>
                                 </th>
-                                <th class="col-print-preporuka" style="width: 155px; text-align: center;">
-                                    <span class="screen-only">Status (Klikni za izmjenu)</span>
+                                <th class="col-print-preporuka" style="width: 120px; text-align: center;">
+                                    <span class="screen-only">Status</span>
                                     <span class="print-only">Preporuka INL BiH</span>
                                 </th>
                                 <th class="screen-only" style="width: 80px; text-align: center;">Akcija</th>
@@ -446,12 +428,15 @@
 
                 <div id="statusGroup">
                     <label style="font-size:0.8rem; color:var(--text-muted);">Status slučaja:</label>
-                    <select name="status" id="modalStatus">
+                    <select id="modalStatus" onchange="toggleCustomStatusInput()">
                         <option value="Potrebna reasocijacija">Potrebna reasocijacija</option>
                         <option value="Identifikovan">Identifikovan</option>
                         <option value="U toku / Provjera">U toku / Provjera</option>
                         <option value="Ostalo">Ostalo</option>
+                        <option value="__CUSTOM__">✏️ Ručni unos (upiši svoj status)...</option>
                     </select>
+                    <input type="text" id="modalCustomStatus" placeholder="Upiši status ručno..." style="display:none;">
+                    <input type="hidden" name="status" id="modalFinalStatus">
                 </div>
 
                 <label style="font-size:0.8rem; color:var(--text-muted);" id="labelKomentar">Komentar / Detalji:</label>
@@ -493,7 +478,7 @@
         let evidencijaStampe = JSON.parse(localStorage.getItem("ino_print_log") || "[]");
 
         const DEFAULT_PREPORUKA = "trajni ukop nakon očitovanja Tužilaštva";
-        const STATUS_OPCIJE = [
+        const POZNATE_OPCIJE_STATUSA = [
             "Potrebna reasocijacija",
             "Identifikovan",
             "U toku / Provjera",
@@ -723,12 +708,46 @@
             {br: "12", oznaka: "PREUZETO-MRTVAČNICA KOŠEVO NN-5 (G.G. VISOKO)", setovi: "1"}
         ];
 
-        function getStatusTagClass(status) {
-            let s = String(status || '').toLowerCase();
-            if (s.includes('identifikovan')) return 'tag-ident';
-            if (s.includes('toku') || s.includes('provjera')) return 'tag-tok';
-            if (s.includes('ostalo')) return 'tag-ostalo';
-            return 'tag-reasc';
+        function toggleCustomStatusInput() {
+            let select = document.getElementById('modalStatus');
+            let customInput = document.getElementById('modalCustomStatus');
+            if (select.value === '__CUSTOM__') {
+                customInput.style.display = 'block';
+                customInput.required = true;
+                customInput.focus();
+            } else {
+                customInput.style.display = 'none';
+                customInput.required = false;
+                customInput.value = '';
+            }
+        }
+
+        function postaviStatusUModal(statusVal) {
+            let select = document.getElementById('modalStatus');
+            let customInput = document.getElementById('modalCustomStatus');
+            let val = statusVal || "Potrebna reasocijacija";
+
+            if (POZNATE_OPCIJE_STATUSA.includes(val)) {
+                select.value = val;
+                customInput.style.display = 'none';
+                customInput.required = false;
+                customInput.value = '';
+            } else {
+                select.value = '__CUSTOM__';
+                customInput.style.display = 'block';
+                customInput.required = true;
+                customInput.value = val;
+            }
+        }
+
+        function dohvatiOdabraniStatus() {
+            let select = document.getElementById('modalStatus');
+            let customInput = document.getElementById('modalCustomStatus');
+            if (select.value === '__CUSTOM__') {
+                let rucni = customInput.value.trim();
+                return rucni || "Ostalo";
+            }
+            return select.value;
         }
 
         function ocistiSamoDnk(tekst) {
@@ -798,7 +817,7 @@
                 .then(data => {
                     if (data.slucajevi) {
                         sviSlucajevi = data.slucajevi;
-                        filterTable();
+                        renderMainTable(sviSlucajevi);
                     }
                 })
                 .catch(() => {});
@@ -810,7 +829,8 @@
 
             dataList.forEach(item => {
                 let row = tbody.insertRow();
-                let tagClass = getStatusTagClass(item.status);
+                let isIdent = String(item.status || '').toLowerCase().includes('identifikovan');
+                let tagClass = isIdent ? 'tag-ident' : 'tag-reasc';
                 let komentarDio = item.komentar || '-';
                 let printAnaliza = spojiAnalizuZaPrint(item.uzorci, item.komentar);
 
@@ -823,92 +843,13 @@
                         <span class="print-only">${printAnaliza}</span>
                     </td>
                     <td class="col-print-preporuka" style="text-align: center;">
-                        <span class="tag tag-clickable ${tagClass}"
-                              title="Klikni za promjenu statusa"
-                              onclick="otvoriBrziStatus(this, '${item.br}')">${item.status} ▾</span>
+                        <span class="tag ${tagClass}">${item.status}</span>
                     </td>
                     <td class="screen-only" style="text-align: center;">
                         <button class="btn-edit" onclick="openEditModal('main', '${item.br}')">✏️ Uredi</button>
                     </td>
                 `;
             });
-        }
-
-        function otvoriBrziStatus(el, br) {
-            let item = sviSlucajevi.find(x => String(x.br) === String(br));
-            if (!item) return;
-
-            let td = el.parentElement;
-            let trenStatus = item.status || "Potrebna reasocijacija";
-
-            let opcijeHtml = STATUS_OPCIJE.map(op =>
-                `<option value="${op}" ${op === trenStatus ? 'selected' : ''}>${op}</option>`
-            ).join('');
-
-            if (!STATUS_OPCIJE.includes(trenStatus) && trenStatus) {
-                opcijeHtml = `<option value="${trenStatus}" selected>${trenStatus}</option>` + opcijeHtml;
-            }
-
-            td.innerHTML = `<select class="inline-status-select">${opcijeHtml}</select>`;
-            let select = td.querySelector('select');
-            select.focus();
-
-            let zavrseno = false;
-
-            select.addEventListener('change', () => {
-                if (zavrseno) return;
-                zavrseno = true;
-                sacuvajBrziStatus(br, select.value);
-            });
-
-            select.addEventListener('blur', () => {
-                if (zavrseno) return;
-                zavrseno = true;
-                filterTable();
-            });
-
-            select.addEventListener('keydown', (e) => {
-                if (e.key === 'Escape') {
-                    zavrseno = true;
-                    filterTable();
-                }
-            });
-        }
-
-        function sacuvajBrziStatus(br, noviStatus) {
-            let item = sviSlucajevi.find(x => String(x.br) === String(br));
-            if (!item) return;
-
-            if (item.status === noviStatus) {
-                filterTable();
-                return;
-            }
-
-            let vrijemeSada = new Date().toLocaleString("bs-BA");
-            let korisnik = trenutniKorisnik || "Nepoznat korisnik";
-            let stariKomentar = (item.komentar && item.komentar !== '-') ? item.komentar : '';
-            let noviKomentar = `${stariKomentar} [Status: ${noviStatus} (${korisnik} - ${vrijemeSada})]`.trim();
-
-            item.status = noviStatus;
-            item.komentar = noviKomentar;
-
-            filterTable();
-
-            let params = new URLSearchParams({
-                action: "updateRecord",
-                id: item.br,
-                br: item.br,
-                autor: korisnik,
-                status: noviStatus,
-                komentar: noviKomentar
-            });
-
-            isSubmitting = true;
-            let iframe = document.getElementById('hidden_iframe');
-            if (iframe) {
-                iframe.src = `${SCRIPT_URL}?${params.toString()}`;
-            }
-            fetch(`${SCRIPT_URL}?${params.toString()}`, { mode: 'no-cors' }).catch(() => {});
         }
 
         function handlePrint() {
@@ -1029,7 +970,7 @@
                 document.getElementById('labelKomentar').innerText = "Komentar / Detalji:";
                 document.getElementById('modalId').value = item.br;
                 document.getElementById('modalTitle').innerText = `Uredi predmet (Br. ${item.br})`;
-                document.getElementById('modalStatus').value = item.status || "Potrebna reasocijacija";
+                postaviStatusUModal(item.status || "Potrebna reasocijacija");
                 document.getElementById('modalKomentar').value = item.komentar || "";
             } else if (tip === 'kosturnica') {
                 let item = podaciKosturnica.find(x => String(x.br) === String(br));
@@ -1078,6 +1019,7 @@
             document.getElementById('modalBr').value = sviSlucajevi.length + 1;
             document.getElementById('modalOznaka').value = "";
             document.getElementById('modalUzorci').value = "";
+            postaviStatusUModal("Potrebna reasocijacija");
             document.getElementById('modalKomentar').value = "";
 
             document.getElementById('editModal').style.display = 'flex';
@@ -1089,6 +1031,9 @@
         }
 
         function submitForm() {
+            let odabraniStatus = dohvatiOdabraniStatus();
+            document.getElementById('modalFinalStatus').value = odabraniStatus;
+
             isSubmitting = true;
             let action = document.getElementById('modalAction').value;
             let vrijemeSada = new Date().toLocaleString("bs-BA");
@@ -1100,13 +1045,13 @@
                     let novBr = document.getElementById('modalBr').value;
                     let novaOznaka = document.getElementById('modalOznaka').value;
                     let noviUzorci = document.getElementById('modalUzorci').value;
-                    let novStat = document.getElementById('modalStatus').value;
+                    let novStat = odabraniStatus;
                     let novKom = unetiKomentar + ` (Kreirao: ${trenutniKorisnik} - ${vrijemeSada})`;
 
                     sviSlucajevi.push({ br: novBr, oznaka: novaOznaka, uzorci: noviUzorci, komentar: novKom, status: novStat });
                 } else {
                     let id = document.getElementById('modalId').value;
-                    let novStat = document.getElementById('modalStatus').value;
+                    let novStat = odabraniStatus;
                     let novKom = unetiKomentar + ` (Ažurirao: ${trenutniKorisnik} - ${vrijemeSada})`;
 
                     let item = sviSlucajevi.find(x => String(x.br) === String(id));
@@ -1115,7 +1060,7 @@
                         item.komentar = novKom;
                     }
                 }
-                filterTable();
+                renderMainTable(sviSlucajevi);
             } else if (aktivnaTabela === "kosturnica") {
                 let id = document.getElementById('modalId').value;
                 let item = podaciKosturnica.find(x => String(x.br) === String(id));
